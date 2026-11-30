@@ -190,7 +190,12 @@ export default async function CashPage({
                   t.type === 'recette' ? 'bg-emerald-500' : 'bg-rose-400'
                 )} />
                 <div className="min-w-0 flex-1">
-                  <p className="font-medium text-slate-900">{t.label}</p>
+                  <p className="font-medium text-slate-900">
+                    {t.label}
+                    {t.line_items?.filter(l => l.kind === 'discount').map((l, i) => (
+                      <span key={i} className="ml-2 rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-700">{l.name}</span>
+                    ))}
+                  </p>
                   {t.category && <p className="text-xs text-stone-400">{t.category}</p>}
                   {(t as any).created_by && (
                     <p className="text-xs text-stone-300">{(t as any).created_by}</p>

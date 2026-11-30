@@ -6,7 +6,7 @@ import { Modal } from '@/components/ui/modal'
 import { addTransactionAction } from '@/app/actions/cash'
 import { InvoiceModal } from '@/components/receipts/print-receipt'
 import type { ReceiptEstablishment } from '@/components/receipts/print-receipt'
-import type { LineItem } from '@/lib/line-items'
+import { PROMO_LABEL, promoDiscount, type LineItem } from '@/lib/line-items'
 
 export type ClientItem    = { id: string; first_name: string; last_name: string; phone?: string | null }
 export type ServiceItem   = { id: string; name: string; category: string | null; price: number | null; duration: number | null }
@@ -181,6 +181,7 @@ function TransactionForm({
   const [splitPay, setSplitPay]   = useState(false)
   const [splits, setSplits]       = useState<PaySplit[]>([{ method: 'Cash', amount: '' }, { method: 'Wave', amount: '' }])
   const [txType, setTxType]       = useState<'recette' | 'charge'>(defaultType)
+  const [promo, setPromo]         = useState(false)
   const [error, setError]         = useState('')
   const [pending, start]          = useTransition()
 
@@ -226,7 +227,10 @@ function TransactionForm({
     setCart(prev => prev.map(l => l.key === key ? { ...l, qty: q } : l))
   }
 
-  const totalAmount = mode === 'vente' ? cartTotal : Number(amount) || 0
+  // Promo optionnelle : uniquement sur une facture (prestations / produits) en recette
+  const promoActive = promo && mode === 'vente' && txType === 'recette' && cartTotal > 0
+  const discount    = promoActive ? promoDiscount(cartTotal) : 0
+  const totalAmount = mode === 'vente' ? cartTotal - discount : Number(amount) || 0
 
   const finalLabel = mode === 'vente' ? cartLabel : label
   const fullLabel  = clientName ? `${clientName} — ${finalLabel || '—'}` : (finalLabel || '')
@@ -238,6 +242,7 @@ function TransactionForm({
     setMode(m)
     setLabel(''); setAmount('')
     setCart([])
+    setPromo(false)
     setCategory(m === 'libre' ? 'Divers' : 'Soins')
   }
 
@@ -269,8 +274,9 @@ function TransactionForm({
     }
 
     const lineItems: LineItem[] = mode === 'vente'
-      ? cart.map(l => ({ name: l.name, price: l.price ?? 0, qty: l.qty, performers: l.kind === 'service' ? l.performers : [], kind: l.kind }))
+      ? cart.map(l => ({ name: l.name, price: l.price ?? 0, qty: l.qty, performers: l.kind === 'service' ? l.performers : [], kind: l.kind }) as LineItem)
       : []
+    if (discount > 0) lineItems.push({ name: PROMO_LABEL, price: -discount, qty: 1, performers: [], kind: 'discount' })
     const allPerformers = [...new Set(lineItems.flatMap(l => l.performers))]
 
     const fd = new FormData()
@@ -395,8 +401,31 @@ function TransactionForm({
                     productCount > 0 && `${productCount} produit${productCount > 1 ? 's' : ''}`,
                   ].filter(Boolean).join(' · ')}
                 </span>
-                <span className="text-sm font-bold text-primary-700">{cartTotal.toLocaleString('fr-FR')} F</span>
+                <span className={promoActive ? 'text-xs tabular-nums text-stone-400 line-through' : 'text-sm font-bold text-primary-700'}>
+                  {cartTotal.toLocaleString('fr-FR')} F
+                </span>
               </li>
+              {txType === 'recette' && (
+                <li className="mt-1.5 flex items-center justify-between border-t border-stone-200 pt-1.5">
+                  <label className="flex cursor-pointer items-center gap-1.5 text-xs font-medium text-amber-700">
+                    <input
+                      type="checkbox" checked={promo}
+                      onChange={e => setPromo(e.target.checked)}
+                      className="h-3.5 w-3.5 cursor-pointer rounded border-stone-300 text-amber-600 focus:ring-amber-500"
+                    />
+                    Appliquer la {PROMO_LABEL.toLowerCase()}
+                  </label>
+                  {promoActive && (
+                    <span className="text-xs font-semibold tabular-nums text-amber-700">−{discount.toLocaleString('fr-FR')} F</span>
+                  )}
+                </li>
+              )}
+              {promoActive && (
+                <li className="mt-1 flex items-center justify-between">
+                  <span className="text-xs font-medium text-stone-600">Total à payer</span>
+                  <span className="text-sm font-bold text-primary-700">{totalAmount.toLocaleString('fr-FR')} F</span>
+                </li>
+              )}
             </ul>
           )}
         </div>

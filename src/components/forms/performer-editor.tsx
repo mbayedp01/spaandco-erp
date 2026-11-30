@@ -41,7 +41,7 @@ function initialLines({ label, amount, lineItems, performers, servicePrices }: P
 export function PerformerEditor(props: Props) {
   const { transactionId, lineItems, performers, staffNames } = props
   const current = initialLines(props)
-  const serviceLines = current.filter(l => l.kind !== 'product')
+  const serviceLines = current.filter(l => l.kind !== 'product' && l.kind !== 'discount')
   const isLegacyShared = !(lineItems && lineItems.length > 0) && current.length > 1 && performers.length > 1
 
   const [open, setOpen]   = useState(false)
@@ -114,7 +114,7 @@ export function PerformerEditor(props: Props) {
             <p className="text-xs text-stone-400">Aucun praticien enregistré pour cet établissement.</p>
           ) : (
             <div className="max-h-[55vh] space-y-3 overflow-y-auto">
-              {draft.map((l, i) => l.kind === 'product' ? null : (
+              {draft.map((l, i) => l.kind === 'product' || l.kind === 'discount' ? null : (
                 <div key={i} className="rounded-lg border border-stone-200 p-3">
                   <div className="mb-2 flex items-baseline justify-between gap-2">
                     <span className="text-sm font-medium text-slate-900">{lineTitle(l)}</span>

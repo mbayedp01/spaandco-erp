@@ -29,16 +29,26 @@ export interface ReceiptEstablishment {
 }
 
 interface DisplayLine { name: string; amount: number | null; performers: string[] }
+interface Discount { label: string; amount: number; subtotal: number }
+
+// Remise éventuelle (ligne kind 'discount', prix négatif) : sous-total = total + remise.
+function discountOf(t: ReceiptTransaction): Discount | null {
+  const d = (t.line_items ?? []).filter(l => l.kind === 'discount')
+  if (d.length === 0) return null
+  const amount = d.reduce((s, l) => s + Math.abs((l.price ?? 0) * l.qty), 0)
+  return { label: d.map(l => l.name).join(' + '), amount, subtotal: t.amount + amount }
+}
 
 // Old transactions have no line_items: services are only joined in the label, so
 // per-line amounts are unknown and performers can only be attributed when there is one.
 function displayLines(t: ReceiptTransaction): { lines: DisplayLine[]; unassigned: string[] } {
-  const items = (t.line_items ?? []).filter(l => l.name)
+  const items = (t.line_items ?? []).filter(l => l.name && l.kind !== 'discount')
+  const hasDiscount = (t.line_items ?? []).some(l => l.kind === 'discount')
   if (items.length > 0) {
     return {
       lines: items.map(l => ({
         name: `${l.name}${l.qty > 1 ? ` ×${l.qty}` : ''}`,
-        amount: items.length === 1 ? t.amount : l.price != null ? l.price * l.qty : null,
+        amount: items.length === 1 && !hasDiscount ? t.amount : l.price != null ? l.price * l.qty : null,
         performers: (l.performers ?? []).filter(Boolean),
       })),
       unassigned: [],
@@ -64,6 +74,7 @@ function ticketHtml(t: ReceiptTransaction, spa: ReceiptEstablishment, clientName
   const { client } = parseClientAndLabel(t.label)
   const displayClient = clientName || client
   const { lines, unassigned } = displayLines(t)
+  const discount = discountOf(t)
 
   const linesHtml = lines.map(l =>
     `<div class="row"><span class="item"><span class="b">${l.name}</span>${l.performers.length > 0 ? ` <span class="perf">— ${l.performers.join(', ')}</span>` : ''}</span><span class="b amt">${l.amount !== null ? `${l.amount.toLocaleString('fr-FR')} F` : ''}</span></div>`
@@ -102,6 +113,8 @@ ${linesHtml}
 ${t.category ? `<div class="row"><span style="color:#555">Catégorie</span><span>${t.category}</span></div>` : ''}
 ${t.payment_method ? `<div class="row"><span>Paiement</span><span>${t.payment_method}</span></div>` : ''}
 <div class="line"></div>
+${discount ? `<div class="row"><span>Sous-total</span><span class="amt">${discount.subtotal.toLocaleString('fr-FR')} F</span></div>
+<div class="row b"><span>${discount.label}</span><span class="amt">−${discount.amount.toLocaleString('fr-FR')} F</span></div>` : ''}
 <div class="total"><span>TOTAL</span><span>${t.amount.toLocaleString('fr-FR')} FCFA</span></div>
 <div class="sep"></div>
 <div class="foot"><div class="b">Merci pour votre visite !</div><div>À bientôt chez ${spa.name}</div></div>
@@ -120,6 +133,7 @@ function a4Html(t: ReceiptTransaction, spa: ReceiptEstablishment, clientName?: s
   const { client } = parseClientAndLabel(t.label)
   const displayClient = clientName || client
   const { lines, unassigned } = displayLines(t)
+  const discount = discountOf(t)
 
   return `<!DOCTYPE html><html><head>
 <meta charset="UTF-8"><title>Facture ${ref}</title>
@@ -185,7 +199,13 @@ ${displayClient ? `<div class="client-box"><label>Client</label><div class="val"
     <td style="font-weight:700;color:#1e293b">${l.name}</td>
     <td style="color:#334155">${l.performers.length > 0 ? l.performers.join(', ') : '—'}</td>
     <td style="text-align:right;font-weight:700;color:${amtColor}">${l.amount !== null ? `${l.amount.toLocaleString('fr-FR')} FCFA` : ''}</td>
-  </tr>`).join('')}</tbody>
+  </tr>`).join('')}${discount ? `<tr>
+    <td colspan="2" style="text-align:right;color:#64748b">Sous-total</td>
+    <td style="text-align:right;font-weight:600;color:#334155">${discount.subtotal.toLocaleString('fr-FR')} FCFA</td>
+  </tr><tr>
+    <td colspan="2" style="text-align:right;font-weight:700;color:#b45309">${discount.label}</td>
+    <td style="text-align:right;font-weight:700;color:#b45309">−${discount.amount.toLocaleString('fr-FR')} FCFA</td>
+  </tr>` : ''}</tbody>
 </table>
 <div class="total-box">
   <span class="total-lbl">Total TTC</span>
@@ -212,6 +232,7 @@ function PrintModalContent({
   const { client } = parseClientAndLabel(transaction.label)
   const displayClient = clientName || client
   const { lines: previewLines, unassigned } = displayLines(transaction)
+  const discount = discountOf(transaction)
 
   function doPrint() {
     const html = format === 'ticket'
@@ -277,6 +298,18 @@ function PrintModalContent({
             )}
           </div>
         ))}
+        {discount && (
+          <>
+            <div className="flex items-center justify-between">
+              <span className="text-stone-500">Sous-total</span>
+              <span className="tabular-nums text-slate-700">{discount.subtotal.toLocaleString('fr-FR')} F</span>
+            </div>
+            <div className="flex items-center justify-between">
+              <span className="font-medium text-amber-700">{discount.label}</span>
+              <span className="font-semibold tabular-nums text-amber-700">−{discount.amount.toLocaleString('fr-FR')} F</span>
+            </div>
+          </>
+        )}
         <div className="flex items-center justify-between">
           <span className="text-stone-500">Montant total</span>
           <span className={cn('font-semibold tabular-nums', transaction.type === 'recette' ? 'text-emerald-700' : 'text-rose-700')}>

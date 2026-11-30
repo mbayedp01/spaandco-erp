@@ -3,7 +3,20 @@ export interface LineItem {
   price: number | null
   qty: number
   performers: string[]
-  kind?: 'service' | 'product'
+  kind?: 'service' | 'product' | 'discount'
+}
+
+// Promotion en cours : remise optionnelle appliquée sur le total de la facture.
+export const PROMO_RATE = 0.2
+export const PROMO_LABEL = `Promo −${Math.round(PROMO_RATE * 100)} %`
+
+export function promoDiscount(subtotal: number): number {
+  return Math.round(subtotal * PROMO_RATE)
+}
+
+// La remise est stockée comme une ligne à prix négatif (kind 'discount').
+export function isDiscountLine(l: Pick<LineItem, 'kind'>): boolean {
+  return l.kind === 'discount'
 }
 
 export function splitClientLabel(raw: string | null): { client: string; designation: string } {

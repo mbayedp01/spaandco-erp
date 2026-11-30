@@ -97,11 +97,11 @@ export async function setTransactionLineItemsAction(
       name: String(l.name).trim(),
       price: l.price == null ? null : Number(l.price),
       qty: Math.max(1, Number(l.qty) || 1),
-      performers: l.kind === 'product' ? [] : (l.performers ?? []).map(s => String(s).trim()).filter(Boolean),
-      ...(l.kind === 'product' || l.kind === 'service' ? { kind: l.kind } : {}),
+      performers: l.kind === 'product' || l.kind === 'discount' ? [] : (l.performers ?? []).map(s => String(s).trim()).filter(Boolean),
+      ...(l.kind === 'product' || l.kind === 'service' || l.kind === 'discount' ? { kind: l.kind } : {}),
     }))
     .filter(l => l.name)
-  if (clean.length === 0) return { error: 'Aucune prestation' }
+  if (clean.every(l => l.kind === 'discount')) return { error: 'Aucune prestation' }
 
   const result = await updateTransactionLineItems(id, clean)
   if (result.error) return { error: result.error }
@@ -109,7 +109,7 @@ export async function setTransactionLineItemsAction(
   await logCurrentAction({
     action: 'updated',
     entity_type: 'cash',
-    entity_name: 'Praticiens : ' + clean.map(l => `${l.name} → ${l.performers.join(', ') || '—'}`).join(' ; '),
+    entity_name: 'Praticiens : ' + clean.filter(l => l.kind !== 'discount').map(l => `${l.name} → ${l.performers.join(', ') || '—'}`).join(' ; '),
     spa_id,
   })
   revalidatePath('/cash')
