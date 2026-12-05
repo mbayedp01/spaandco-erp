@@ -228,8 +228,10 @@ function TransactionForm({
   }
 
   // Promo optionnelle : uniquement sur une facture (prestations / produits) en recette
-  const promoActive = promo && mode === 'vente' && txType === 'recette' && cartTotal > 0
-  const discount    = promoActive ? promoDiscount(cartTotal) : 0
+  // La promo ne porte que sur les prestations, jamais sur les produits
+  const serviceSubtotal = cart.filter(l => l.kind === 'service').reduce((s, l) => s + (l.price ?? 0) * l.qty, 0)
+  const promoActive = promo && mode === 'vente' && txType === 'recette' && serviceSubtotal > 0
+  const discount    = promoActive ? promoDiscount(serviceSubtotal) : 0
   const totalAmount = mode === 'vente' ? cartTotal - discount : Number(amount) || 0
 
   const finalLabel = mode === 'vente' ? cartLabel : label
@@ -405,7 +407,7 @@ function TransactionForm({
                   {cartTotal.toLocaleString('fr-FR')} F
                 </span>
               </li>
-              {txType === 'recette' && (
+              {txType === 'recette' && serviceSubtotal > 0 && (
                 <li className="mt-1.5 flex items-center justify-between border-t border-stone-200 pt-1.5">
                   <label className="flex cursor-pointer items-center gap-1.5 text-xs font-medium text-amber-700">
                     <input

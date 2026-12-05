@@ -6,9 +6,9 @@ export interface LineItem {
   kind?: 'service' | 'product' | 'discount'
 }
 
-// Promotion en cours : remise optionnelle appliquée sur le total de la facture.
+// Promotion en cours : remise optionnelle sur les prestations uniquement (pas les produits).
 export const PROMO_RATE = 0.2
-export const PROMO_LABEL = `Promo −${Math.round(PROMO_RATE * 100)} %`
+export const PROMO_LABEL = `Promo −${Math.round(PROMO_RATE * 100)} % prestations`
 
 export function promoDiscount(subtotal: number): number {
   return Math.round(subtotal * PROMO_RATE)
